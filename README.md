@@ -33,7 +33,7 @@
 | `SudokuSD/records.c`, `records.h` | Таблица рекордов |
 | `SudokuSD/logger.c`, `logger.h` | Журналирование |
 | `SudokuSD/main.c` | Точка входа |
-| `SudokuSD.sln` | Решение Visual Studio |
+
 
 
 ## Методика сравнения

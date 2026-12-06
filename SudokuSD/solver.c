@@ -7,18 +7,50 @@ long solver_get_last_steps(void)
     return g_steps;
 }
 
-static bool find_empty_cell(const Board *b, int *out_row, int *out_col)
+
+static int find_mrv_cell(const Board *b, int *out_row, int *out_col)
 {
+    int best_count = BOARD_SIZE + 1;
+    int best_row = -1;
+    int best_col = -1;
+
     for (int r = 0; r < BOARD_SIZE; r++) {
         for (int c = 0; c < BOARD_SIZE; c++) {
-            if (board_get_value(b, r, c) == 0) {
-                *out_row = r;
-                *out_col = c;
-                return true;
+            if (board_get_value(b, r, c) != 0) {
+                continue;
+            }
+
+            int candidates = 0;
+            for (int v = 1; v <= BOARD_SIZE; v++) {
+                if (board_is_valid_placement(b, r, c, v)) {
+                    candidates++;
+                }
+            }
+
+            if (candidates == 0) {
+                return -1;
+            }
+
+            if (candidates < best_count) {
+                best_count = candidates;
+                best_row = r;
+                best_col = c;
+                if (best_count == 1) {
+                    *out_row = best_row;
+                    *out_col = best_col;
+                    return 1;
+                }
             }
         }
     }
-    return false;
+
+    if (best_row == -1) {
+        return 0;
+    }
+
+    *out_row = best_row;
+    *out_col = best_col;
+    return 1;
 }
 
 static bool solve_recursive(Board *b)
@@ -26,9 +58,12 @@ static bool solve_recursive(Board *b)
     g_steps++;
 
     int row, col;
-    if (!find_empty_cell(b, &row, &col)) {
-
+    int selection = find_mrv_cell(b, &row, &col);
+    if (selection == 0) {
         return true;
+    }
+    if (selection < 0) {
+        return false;
     }
 
     for (int v = 1; v <= 9; v++) {
@@ -58,8 +93,12 @@ static void count_recursive(Board *b, int *found, int limit)
     }
 
     int row, col;
-    if (!find_empty_cell(b, &row, &col)) {
+    int selection = find_mrv_cell(b, &row, &col);
+    if (selection == 0) {
         (*found)++;
+        return;
+    }
+    if (selection < 0) {
         return;
     }
 

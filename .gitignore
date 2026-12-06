@@ -1,0 +1,17 @@
+# Visual Studio
+.vs/
+x64/
+Debug/
+Release/
+
+# ‘айлы компил€ции
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.pch
+*.idb
+
+# ¬ременные файлы
+*.log
+*.tmp

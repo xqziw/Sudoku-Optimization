@@ -24,44 +24,56 @@ static void shuffle_array(int *arr, int n)
 }
 
 
-static bool fill_recursive(Board *b)
+static void build_grouped_permutation(int order[BOARD_SIZE])
 {
-  
-    int row = -1, col = -1;
-    for (int r = 0; r < BOARD_SIZE && row == -1; r++) {
-        for (int c = 0; c < BOARD_SIZE && row == -1; c++) {
-            if (board_get_value(b, r, c) == 0) {
-                row = r;
-                col = c;
-            }
+    int groups[BOX_SIZE];
+    for (int i = 0; i < BOX_SIZE; i++) {
+        groups[i] = i;
+    }
+    shuffle_array(groups, BOX_SIZE);
+
+    for (int group = 0; group < BOX_SIZE; group++) {
+        int within[BOX_SIZE];
+        for (int i = 0; i < BOX_SIZE; i++) {
+            within[i] = i;
+        }
+        shuffle_array(within, BOX_SIZE);
+
+        for (int i = 0; i < BOX_SIZE; i++) {
+            order[group * BOX_SIZE + i] =
+                groups[group] * BOX_SIZE + within[i];
         }
     }
-    if (row == -1) {
-        return true; 
-    }
-
-
-    int nums[9] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-    shuffle_array(nums, 9);
-
-    for (int i = 0; i < 9; i++) {
-        int v = nums[i];
-        if (board_is_valid_placement(b, row, col, v)) {
-            board_set_value(b, row, col, v);
-            if (fill_recursive(b)) {
-                return true;
-            }
-            board_clear_cell(b, row, col);
-        }
-    }
-    return false;
 }
 
 
 static bool generate_full_board(Board *b)
 {
+    int digits[BOARD_SIZE];
+    int rows[BOARD_SIZE];
+    int cols[BOARD_SIZE];
+
+    for (int i = 0; i < BOARD_SIZE; i++) {
+        digits[i] = i + 1;
+    }
+    shuffle_array(digits, BOARD_SIZE);
+    build_grouped_permutation(rows);
+    build_grouped_permutation(cols);
+
+    int transpose = rand() % 2;
+
     board_clear(b);
-    return fill_recursive(b);
+    for (int r = 0; r < BOARD_SIZE; r++) {
+        for (int c = 0; c < BOARD_SIZE; c++) {
+            int template_row = transpose ? cols[c] : rows[r];
+            int template_col = transpose ? rows[r] : cols[c];
+            int template_index =
+                (template_row * BOX_SIZE + template_row / BOX_SIZE + template_col)
+                % BOARD_SIZE;
+            board_set_value(b, r, c, digits[template_index]);
+        }
+    }
+    return true;
 }
 
 

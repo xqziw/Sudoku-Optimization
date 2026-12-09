@@ -36,6 +36,18 @@ static int count_bits(unsigned mask)
     return count;
 }
 
+static int bit_to_digit(unsigned bit)
+{
+    int digit = 1;
+
+    while ((bit & 1u) == 0u) {
+        bit >>= 1;
+        digit++;
+    }
+
+    return digit;
+}
+
 static bool context_init(SolverContext *ctx, Board *board)
 {
     ctx->board = board;
@@ -181,11 +193,11 @@ static bool solve_recursive(SolverContext *ctx, int start)
     int col = pos % BOARD_SIZE;
     unsigned allowed = allowed_mask(ctx, row, col);
 
-    for (int v = 1; v <= 9; v++) {
-        unsigned bit = DIGIT_BIT(v);
-        if ((allowed & bit) == 0) {
-            continue;
-        }
+    unsigned candidates = allowed;
+    while (candidates != 0u) {
+        unsigned bit = candidates & (~candidates + 1u);
+        candidates &= candidates - 1u;
+        int v = bit_to_digit(bit);
 
         context_place(ctx, row, col, v);
 
@@ -228,15 +240,15 @@ static void count_recursive(SolverContext *ctx, int start, int *found, int limit
     int col = pos % BOARD_SIZE;
     unsigned allowed = allowed_mask(ctx, row, col);
 
-    for (int v = 1; v <= 9; v++) {
+    unsigned candidates = allowed;
+    while (candidates != 0u) {
         if (*found >= limit) {
             return;
         }
 
-        unsigned bit = DIGIT_BIT(v);
-        if ((allowed & bit) == 0) {
-            continue;
-        }
+        unsigned bit = candidates & (~candidates + 1u);
+        candidates &= candidates - 1u;
+        int v = bit_to_digit(bit);
 
         context_place(ctx, row, col, v);
         count_recursive(ctx, start + 1, found, limit);

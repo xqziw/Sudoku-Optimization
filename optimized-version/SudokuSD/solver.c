@@ -15,6 +15,8 @@ typedef struct {
     unsigned row_mask[BOARD_SIZE];
     unsigned col_mask[BOARD_SIZE];
     unsigned box_mask[BOARD_SIZE];
+    int empty_cells[BOARD_CELLS];
+    int empty_count;
 } SolverContext;
 
 static int box_index(int row, int col)
@@ -37,6 +39,7 @@ static int count_bits(unsigned mask)
 static bool context_init(SolverContext *ctx, Board *board)
 {
     ctx->board = board;
+    ctx->empty_count = 0;
 
     for (int i = 0; i < BOARD_SIZE; i++) {
         ctx->row_mask[i] = 0;
@@ -48,6 +51,8 @@ static bool context_init(SolverContext *ctx, Board *board)
         for (int c = 0; c < BOARD_SIZE; c++) {
             int v = board_get_value(board, r, c);
             if (v == 0) {
+                ctx->empty_cells[ctx->empty_count] = r * BOARD_SIZE + c;
+                ctx->empty_count++;
                 continue;
             }
 
@@ -96,49 +101,6 @@ static void context_remove(SolverContext *ctx, int row, int col)
     board_clear_cell(ctx->board, row, col);
 }
 
-static int find_mrv_cell(const SolverContext *ctx, int *out_row, int *out_col)
-{
-    int best_count = BOARD_SIZE + 1;
-    int best_row = -1;
-    int best_col = -1;
-
-    for (int r = 0; r < BOARD_SIZE; r++) {
-        for (int c = 0; c < BOARD_SIZE; c++) {
-            if (board_get_value(ctx->board, r, c) != 0) {
-                continue;
-            }
-
-            unsigned used = ctx->row_mask[r] | ctx->col_mask[c] |
-                            ctx->box_mask[box_index(r, c)];
-            unsigned allowed = ALL_DIGITS_MASK & ~used;
-            int candidates = count_bits(allowed);
-
-            if (candidates == 0) {
-                return -1;
-            }
-
-            if (candidates < best_count) {
-                best_count = candidates;
-                best_row = r;
-                best_col = c;
-                if (best_count == 1) {
-                    *out_row = best_row;
-                    *out_col = best_col;
-                    return 1;
-                }
-            }
-        }
-    }
-
-    if (best_row == -1) {
-        return 0;
-    }
-
-    *out_row = best_row;
-    *out_col = best_col;
-    return 1;
-}
-
 static unsigned allowed_mask(const SolverContext *ctx, int row, int col)
 {
     unsigned used = ctx->row_mask[row] | ctx->col_mask[col] |
@@ -146,19 +108,77 @@ static unsigned allowed_mask(const SolverContext *ctx, int row, int col)
     return ALL_DIGITS_MASK & ~used;
 }
 
-static bool solve_recursive(SolverContext *ctx)
+static int find_mrv_position(SolverContext *ctx, int start, int *out_move_index)
+{
+    int best_count = BOARD_SIZE + 1;
+    int best_index = -1;
+
+    for (int i = start; i < ctx->empty_count; i++) {
+        int pos = ctx->empty_cells[i];
+        int row = pos / BOARD_SIZE;
+        int col = pos % BOARD_SIZE;
+        unsigned allowed = allowed_mask(ctx, row, col);
+        int candidates = count_bits(allowed);
+
+        if (candidates == 0) {
+            *out_move_index = -1;
+            return -1;
+        }
+
+        if (candidates < best_count) {
+            best_count = candidates;
+            best_index = i;
+            if (best_count == 1) {
+                break;
+            }
+        }
+    }
+
+    if (best_index < 0) {
+        *out_move_index = -1;
+        return 0;
+    }
+
+    int chosen = ctx->empty_cells[best_index];
+    for (int i = best_index; i > start; i--) {
+        ctx->empty_cells[i] = ctx->empty_cells[i - 1];
+    }
+    ctx->empty_cells[start] = chosen;
+    *out_move_index = best_index;
+    return 1;
+}
+
+static void restore_move(SolverContext *ctx, int start, int move_index)
+{
+    if (move_index > start) {
+        int chosen = ctx->empty_cells[start];
+        for (int i = start; i < move_index; i++) {
+            ctx->empty_cells[i] = ctx->empty_cells[i + 1];
+        }
+        ctx->empty_cells[move_index] = chosen;
+    }
+}
+
+static bool solve_recursive(SolverContext *ctx, int start)
 {
     g_steps++;
 
-    int row, col;
-    int selection = find_mrv_cell(ctx, &row, &col);
-    if (selection == 0) {
+    if (start >= ctx->empty_count) {
         return true;
     }
+
+    int move_index = -1;
+    int selection = find_mrv_position(ctx, start, &move_index);
     if (selection < 0) {
         return false;
     }
+    if (selection == 0) {
+        return true;
+    }
 
+    int pos = ctx->empty_cells[start];
+    int row = pos / BOARD_SIZE;
+    int col = pos % BOARD_SIZE;
     unsigned allowed = allowed_mask(ctx, row, col);
 
     for (int v = 1; v <= 9; v++) {
@@ -169,17 +189,18 @@ static bool solve_recursive(SolverContext *ctx)
 
         context_place(ctx, row, col, v);
 
-        if (solve_recursive(ctx)) {
+        if (solve_recursive(ctx, start + 1)) {
             return true;
         }
 
         context_remove(ctx, row, col);
     }
 
+    restore_move(ctx, start, move_index);
     return false;
 }
 
-static void count_recursive(SolverContext *ctx, int *found, int limit)
+static void count_recursive(SolverContext *ctx, int start, int *found, int limit)
 {
     g_steps++;
 
@@ -187,16 +208,24 @@ static void count_recursive(SolverContext *ctx, int *found, int limit)
         return;
     }
 
-    int row, col;
-    int selection = find_mrv_cell(ctx, &row, &col);
+    if (start >= ctx->empty_count) {
+        (*found)++;
+        return;
+    }
+
+    int move_index = -1;
+    int selection = find_mrv_position(ctx, start, &move_index);
+    if (selection < 0) {
+        return;
+    }
     if (selection == 0) {
         (*found)++;
         return;
     }
-    if (selection < 0) {
-        return;
-    }
 
+    int pos = ctx->empty_cells[start];
+    int row = pos / BOARD_SIZE;
+    int col = pos % BOARD_SIZE;
     unsigned allowed = allowed_mask(ctx, row, col);
 
     for (int v = 1; v <= 9; v++) {
@@ -210,9 +239,11 @@ static void count_recursive(SolverContext *ctx, int *found, int limit)
         }
 
         context_place(ctx, row, col, v);
-        count_recursive(ctx, found, limit);
+        count_recursive(ctx, start + 1, found, limit);
         context_remove(ctx, row, col);
     }
+
+    restore_move(ctx, start, move_index);
 }
 
 SolveResult solver_solve(const Board *in, Board *out)
@@ -231,7 +262,7 @@ SolveResult solver_solve(const Board *in, Board *out)
         return SOLVE_INVALID;
     }
 
-    if (solve_recursive(&ctx)) {
+    if (solve_recursive(&ctx, 0)) {
         board_copy(out, &work);
         return SOLVE_OK;
     }
@@ -259,6 +290,6 @@ int solver_count_solutions(const Board *in, int limit)
     }
 
     int found = 0;
-    count_recursive(&ctx, &found, limit);
+    count_recursive(&ctx, 0, &found, limit);
     return found;
 }

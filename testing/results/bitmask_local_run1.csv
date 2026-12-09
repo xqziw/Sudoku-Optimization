@@ -1,0 +1,10 @@
+phase;case;empty_cells;mean_ms;recursive_calls;success
+solve;EASY;40;0.004010;41;1
+count;EASY;40;0.003720;41;1
+solve;MEDIUM;50;0.011485;114;1
+count;MEDIUM;50;0.015155;166;1
+solve;HARD;58;0.260745;1831;1
+count;HARD;58;0.605410;4234;1
+generate;EASY;40;0.092300;-;1
+generate;MEDIUM;50;0.185667;-;1
+generate;HARD;57;6.976033;-;1

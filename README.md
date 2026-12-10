@@ -66,15 +66,6 @@ gcc -O2 -Wall -Wextra -I optimized-version/SudokuSD testing/generator_seed_study
 ./gen_current.exe 20
 ```
 
-## Запуск игры
-
-В репозитории нет `SudokuSD.sln`, `SudokuSD.vcxproj` и библиотеки raylib. Консольные тесты собираются, а для запуска GUI нужно:
-
-1. Установить Visual Studio 2022 с рабочей нагрузкой для C++.
-2. Установить raylib.
-3. Восстановить файлы проекта Visual Studio и подключить raylib.
-4. Положить шрифт `assets/font.ttf`. Без него используется стандартный шрифт raylib, который может не показывать кириллицу.
-
 ## Git
 
 - `main` — итоговая версия и история изменений.

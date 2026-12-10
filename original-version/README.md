@@ -28,6 +28,3 @@ gcc -O2 -Wall -Wextra -I original-version/SudokuSD testing/benchmark.c original-
 ./benchmark_original.exe --check
 ```
 
-Для GUI нужны Visual Studio 2022, raylib и файлы проекта `.sln/.vcxproj`. В репозитории их нет.
-
-Эта же версия доступна в ветке `original-version`.
